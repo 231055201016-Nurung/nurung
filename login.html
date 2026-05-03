@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login Modern</title>
+
+<!-- Google Font -->
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+/* BACKGROUND */
+body {
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(135deg, #6366f1, #8b5cf6, #10b981);
+}
+
+/* CARD LOGIN */
+.login-box {
+    width: 340px;
+    padding: 30px;
+    border-radius: 18px;
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+    text-align: center;
+    color: white;
+}
+
+/* TITLE */
+.login-box h2 {
+    margin-bottom: 20px;
+    font-weight: 700;
+}
+
+/* INPUT */
+.input-group {
+    position: relative;
+    margin-bottom: 15px;
+}
+
+.input-group input {
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    border: none;
+    outline: none;
+    background: rgba(255,255,255,0.2);
+    color: white;
+    font-size: 14px;
+}
+
+.input-group input::placeholder {
+    color: #ddd;
+}
+
+/* BUTTON */
+button {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+}
+
+/* ERROR */
+#error {
+    margin-top: 10px;
+    font-size: 13px;
+    color: #ffb4b4;
+    display: none;
+}
+</style>
+
+</head>
+<body>
+
+<div class="login-box">
+    <h2>Login Dashboard</h2>
+
+    <div class="input-group">
+        <input type="text" id="user" placeholder="Username">
+    </div>
+
+    <div class="input-group">
+        <input type="password" id="pass" placeholder="Password">
+    </div>
+
+    <button onclick="login()">Masuk</button>
+
+    <p id="error">Username atau Password salah!</p>
+</div>
+
+<script>
+function login() {
+    let u = document.getElementById("user").value;
+    let p = document.getElementById("pass").value;
+    let error = document.getElementById("error");
+
+    if(u === "admin" && p === "123") {
+
+        localStorage.setItem("login", "true");
+
+        window.location.href = "index.html";
+
+    } else {
+        error.style.display = "block";
+    }
+}
+</script>
+
+</body>
+</html>
