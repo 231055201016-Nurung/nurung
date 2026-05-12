@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Deteksi Warna dan Gerakan</title>
+
+<style>
+    body{
+        font-family: Arial, sans-serif;
+        background: #f0f2f5;
+        text-align: center;
+        padding: 20px;
+    }
+
+    h1{
+        color: #333;
+    }
+
+    video,
+    canvas{
+        border: 3px solid #333;
+        border-radius: 10px;
+        margin-top: 10px;
+    }
+
+    .container{
+        display: flex;
+        justify-content: center;
+        gap: 20px;
+        flex-wrap: wrap;
+    }
+
+    .info{
+        margin-top: 15px;
+        font-size: 18px;
+        font-weight: bold;
+    }
+</style>
+</head>
+
+<body>
+<div class="submenu" id="menuTugas">
+        <a href="index.html">Back</a>
+    </div>
+
+<h1>Deteksi Warna & Gerakan</h1>
+
+<div class="container">
+
+    <!-- Kamera -->
+    <div>
+        <h3>Video Kamera</h3>
+        <video id="video" width="400" height="300" autoplay playsinline></video>
+    </div>
+
+    <!-- Canvas hasil -->
+    <div>
+        <h3>Hasil Deteksi</h3>
+        <canvas id="canvas" width="400" height="300"></canvas>
+    </div>
+
+</div>
+
+<div class="info" id="status">
+    Menunggu kamera...
+</div>
+
+<script>
+
+/* ==============================
+   KONFIGURASI
+============================== */
+const MIN_AREA = 500;
+const MIN_MOTION_AREA = 800;
+const MOTION_THRESHOLD = 80;
+
+/* ==============================
+   ELEMENT HTML
+============================== */
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const statusText = document.getElementById("status");
+
+let previousFrame = null;
+
+/* ==============================
+   AKSES KAMERA
+============================== */
+navigator.mediaDevices.getUserMedia({
+    video: true
+})
+.then(stream => {
+    video.srcObject = stream;
+})
+.catch(err => {
+    alert("Kamera tidak dapat diakses!");
+    console.error(err);
+});
+
+/* ==============================
+   DETEKSI WARNA
+============================== */
+function detectColor(imageData, rMin, rMax, gMin, gMax, bMin, bMax) {
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -1;
+    let maxY = -1;
+    let count = 0;
+
+    const width = imageData.width;
+    const data = imageData.data;
+
+    for(let i = 0; i < data.length; i += 4){
+
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+
+        if(
+            r >= rMin && r <= rMax &&
+            g >= gMin && g <= gMax &&
+            b >= bMin && b <= bMax
+        ){
+
+            const px = (i / 4) % width;
+            const py = Math.floor((i / 4) / width);
+
+            minX = Math.min(minX, px);
+            minY = Math.min(minY, py);
+
+            maxX = Math.max(maxX, px);
+            maxY = Math.max(maxY, py);
+
+            count++;
+        }
+    }
+
+    if(count < MIN_AREA){
+        return null;
+    }
+
+    return {
+        x: minX,
+        y: minY,
+        w: maxX - minX,
+        h: maxY - minY,
+        pixels: count
+    };
+}
+
+/* ==============================
+   DETEKSI GERAK
+============================== */
+function detectMotion(currFrame, prevFrame){
+
+    if(!prevFrame){
+        return null;
+    }
+
+    const data1 = currFrame.data;
+    const data2 = prevFrame.data;
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -1;
+    let maxY = -1;
+    let count = 0;
+
+    const width = currFrame.width;
+
+    for(let i = 0; i < data1.length; i += 4){
+
+        const diff =
+            Math.abs(data1[i] - data2[i]) +
+            Math.abs(data1[i + 1] - data2[i + 1]) +
+            Math.abs(data1[i + 2] - data2[i + 2]);
+
+        if(diff > MOTION_THRESHOLD){
+
+            const px = (i / 4) % width;
+            const py = Math.floor((i / 4) / width);
+
+            minX = Math.min(minX, px);
+            minY = Math.min(minY, py);
+
+            maxX = Math.max(maxX, px);
+            maxY = Math.max(maxY, py);
+
+            count++;
+        }
+    }
+
+    if(count < MIN_MOTION_AREA){
+        return null;
+    }
+
+    return {
+        x: minX,
+        y: minY,
+        w: maxX - minX,
+        h: maxY - minY,
+        pixels: count
+    };
+}
+
+/* ==============================
+   GAMBAR BOUNDING BOX
+============================== */
+function drawBoundingBox(ctx, bbox, label, color){
+
+    if(!bbox){
+        return;
+    }
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+
+    ctx.strokeRect(
+        bbox.x,
+        bbox.y,
+        bbox.w,
+        bbox.h
+    );
+
+    ctx.fillStyle = color;
+    ctx.font = "bold 14px Arial";
+
+    ctx.fillText(
+        `${label} (${bbox.pixels} px)`,
+        bbox.x + 5,
+        bbox.y - 5
+    );
+}
+
+/* ==============================
+   LOOP DETEKSI
+============================== */
+function processFrame(){
+
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const currentFrame = ctx.getImageData(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    /* --------------------------
+       DETEKSI WARNA MERAH
+    -------------------------- */
+    const redObject = detectColor(
+        currentFrame,
+        150, 255,
+        0, 100,
+        0, 100
+    );
+
+    if(redObject){
+        drawBoundingBox(
+            ctx,
+            redObject,
+            "Warna Merah",
+            "red"
+        );
+    }
+
+    /* --------------------------
+       DETEKSI GERAK
+    -------------------------- */
+    const motionObject = detectMotion(
+        currentFrame,
+        previousFrame
+    );
+
+    if(motionObject){
+        drawBoundingBox(
+            ctx,
+            motionObject,
+            "Gerakan",
+            "lime"
+        );
+    }
+
+    /* --------------------------
+       UPDATE STATUS
+    -------------------------- */
+    if(redObject && motionObject){
+        statusText.innerHTML =
+            "Objek merah & gerakan terdeteksi";
+    }
+    else if(redObject){
+        statusText.innerHTML =
+            "Warna merah terdeteksi";
+    }
+    else if(motionObject){
+        statusText.innerHTML =
+            "Gerakan terdeteksi";
+    }
+    else{
+        statusText.innerHTML =
+            "Tidak ada deteksi";
+    }
+
+    previousFrame = currentFrame;
+
+    requestAnimationFrame(processFrame);
+}
+
+/* ==============================
+   MULAI DETEKSI
+============================== */
+video.addEventListener("play", () => {
+    processFrame();
+});
+
+</script>
+
+</body>
+</html>
